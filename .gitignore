@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.DS_Store
+build/
+dist/
+.build/
+*.dmg
+
+# personal, never published
+Rename logs/
+tools/rename_prefix.py
+Relink Backups/
+*.lrcat
+*.lrcat-wal
+*.lrcat-shm
+*.lrcat.lock

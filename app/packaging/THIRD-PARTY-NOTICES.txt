@@ -1,0 +1,8 @@
+PTL Lightroom Relinker includes:
+
+Python 3.14 (https://www.python.org), under the Python Software Foundation License.
+The full license text is in Contents/Resources/python/lib/python3.14/LICENSE.txt.
+It was built by the python-build-standalone project
+(https://github.com/astral-sh/python-build-standalone), under the Mozilla Public License 2.0
+for its build scripts. Python's own bundled libraries (OpenSSL, SQLite, zlib, libffi, XZ,
+bzip2, mpdecimal, expat) keep their own licenses, listed by that project.

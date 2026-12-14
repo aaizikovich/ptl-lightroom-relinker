@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PTL Lightroom Relinker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e3e1db;
+    --accent: #2f5bd3; --accent-ink: #ffffff;
+    --ready: #2e7d4f; --ready-bg: #e5f3ea; --partial: #9a6400; --partial-bg: #fbf0d9;
+    --bad: #b3261e; --bad-bg: #fbe7e5; --none: #6b6a66; --none-bg: #efeeea; --pick: #5b45b0; --pick-bg: #ece8f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --card: #1f1f1e; --ink: #ecebe7; --muted: #a09f9a; --line: #34332f;
+      --accent: #7b9cff; --accent-ink: #0d0d0c;
+      --ready: #7fd19f; --ready-bg: #1d3326; --partial: #f0c068; --partial-bg: #3a2e15;
+      --bad: #ff9a90; --bad-bg: #3d1f1c; --none: #a09f9a; --none-bg: #2a2a28; --pick: #b9a8ff; --pick-bg: #2c2645;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 120px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h2 .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--card); font-size: 12px; }
+  label.row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+  select, input[type=text] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  select.wide { flex: 1; min-width: 0; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.link { border: none; background: none; color: var(--accent); padding: 0; }
+  button:disabled { opacity: .45; cursor: default; }
+  .flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .warn { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 9px 12px; margin-top: 10px; }
+  .caution { background: var(--partial-bg); color: var(--partial); border-radius: 8px; padding: 9px 12px; margin-top: 10px; }
+  .caution label { margin-top: 6px; color: var(--ink); }
+  footer.credit { text-align: center; color: var(--muted); font-size: 12px; margin: 28px 0 90px; }
+  footer.credit a { color: inherit; }
+  .ok { background: var(--ready-bg); color: var(--ready); border-radius: 8px; padding: 9px 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.detail td { background: var(--bg); font-size: 12.5px; }
+  .badge { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .b-ready, .b-complete { background: var(--ready-bg); color: var(--ready); }
+  .b-partial { background: var(--partial-bg); color: var(--partial); }
+  .b-ambiguous { background: var(--pick-bg); color: var(--pick); }
+  .b-conflict, .b-unsupported { background: var(--bad-bg); color: var(--bad); }
+  .b-not_found, .b-offline { background: var(--none-bg); color: var(--none); }
+  .b-moved { background: var(--pick-bg); color: var(--pick); }
+  .plus { color: var(--ready); font-size: 12.5px; white-space: nowrap; }
+  ul.moves { margin: 6px 0 0; padding-left: 18px; max-height: 280px; overflow: auto; }
+  ul.files { max-height: 280px; overflow: auto; }
+  ul.moves li { margin: 1px 0; }
+  .arrow { color: var(--muted); padding: 0 4px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; background: var(--card); font-size: 13px; }
+  .chip.on { border-color: var(--ink); font-weight: 600; }
+  .proj { font-weight: 600; }
+  .path { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; word-break: break-all; }
+  ul.files { margin: 6px 0 0; padding-left: 18px; columns: 2; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 24px; }
+  .bar .inner { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .bar .grow { flex: 1; }
+  .hidden { display: none !important; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); max-width: 520px; padding: 20px 22px; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h3 { margin: 0 0 10px; font-size: 16px; }
+  dialog .flex { justify-content: flex-end; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PTL Lightroom Relinker</h1>
+  <p class="sub">For Adobe Photoshop Lightroom Classic. Relink project folders you moved to another drive, and photos that now sit in a different folder. Photo files are never moved, renamed or changed; only the catalog's links are updated, after a backup.</p>
+
+  <section class="card">
+    <h2><span class="n">1</span>Catalog</h2>
+    <div class="flex">
+      <select id="catalog" class="wide"></select>
+      <button id="chooseCatalog">Choose…</button>
+    </div>
+    <div id="lrWarn" class="warn hidden"></div>
+    <div id="verWarn" class="caution hidden small">
+      <div id="verText"></div>
+      <label class="row"><input type="checkbox" id="allowUntested"><span>Relink anyway. I know the catalog is backed up first and every change can be undone.</span></label>
+    </div>
+  </section>
+
+  <section class="card" id="drivesCard">
+    <h2><span class="n">2</span>Drives</h2>
+    <div class="cols">
+      <div>
+        <div class="muted small" style="margin-bottom:6px">Moved <b>from</b> (where Lightroom still looks)</div>
+        <div id="sources"></div>
+      </div>
+      <div>
+        <div class="muted small" style="margin-bottom:6px">Moved <b>to</b> (archive drives or folders)</div>
+        <div id="dests"></div>
+        <button class="link small" id="addDest" style="margin-top:6px">+ Add a folder…</button>
+      </div>
+    </div>
+    <label class="row small" style="margin-top:12px"><input type="checkbox" id="wholeDrive">
+      <span>Also search the whole archive drives for projects that aren't found <span class="muted">(slower)</span></span></label>
+    <div class="flex" style="margin-top:10px">
+      <button class="primary" id="scan">Scan and preview</button>
+      <span id="scanStatus" class="muted"></span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="results">
+    <h2><span class="n">3</span>Preview <span class="muted small" style="font-weight:400">nothing has changed yet</span></h2>
+    <div class="chips" id="chips"></div>
+    <div class="flex small" style="margin-bottom:8px">
+      <button class="link" id="selReady">Select all ready</button><span class="muted">·</span>
+      <button class="link" id="selNone">Clear selection</button>
+    </div>
+    <table>
+      <thead><tr><th style="width:28px"></th><th>Project</th><th>Relink to</th><th class="num">Folders</th><th class="num">Photos found</th><th>Status</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="offline" class="muted small"></p>
+  </section>
+
+  <section class="card hidden" id="done"></section>
+
+  <section class="card hidden" id="history">
+    <h2>Previous relinks of this catalog</h2>
+    <table><thead><tr><th>When</th><th class="num">Projects</th><th class="num">Folders</th><th class="num">Photos relinked</th><th></th></tr></thead><tbody id="logs"></tbody></table>
+  </section>
+
+  <footer class="credit">
+    <span id="appVersion">PTL Lightroom Relinker</span> · <i>Made by Pierre T. Lambert, with love ❤️</i> ·
+    <a href="https://go.pierretlambert.com/muninn-coffee" target="_blank" rel="noopener">Buy me a coffee ☕️</a><br>
+    Not affiliated with or endorsed by Adobe. Adobe, Lightroom and Photoshop are trademarks of Adobe.
+  </footer>
+</main>
+
+<div class="bar hidden" id="bar"><div class="inner">
+  <div class="grow"><b id="selCount">0 projects</b> <span class="muted" id="selFiles"></span></div>
+  <span id="applyStatus" class="muted"></span>
+  <button class="primary" id="apply">Relink selected</button>
+</div></div>
+
+<dialog id="confirm">
+  <h3 id="cTitle"></h3>
+  <div id="cBody"></div>
+  <div class="flex"><button id="cNo">Cancel</button><button class="primary" id="cYes">Relink</button></div>
+</dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const driveName = p => { const m = p.match(/^\/Volumes\/([^/]+)\//); return m ? m[1] : (p === "/" ? "Macintosh HD" : p); };
+const shortDest = p => { const m = p.match(/^\/Volumes\/([^/]+)\/(.*)$/); return m ? m[1] : p; };
+const fmt = n => n.toLocaleString();
+const LABEL = { ready: "Ready", partial: "Some files missing", ambiguous: "Choose a drive", conflict: "Conflict",
+                unsupported: "Relink in Lightroom", not_found: "Not found", moved: "Photos found elsewhere",
+                complete: "All found" };
+const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : (many || one + "s")}`;
+
+let state = {}, check = null, scan = null, picks = {}, extraDests = [], filter = "all", openRows = new Set();
+
+async function api(name, body = {}) {
+  const r = await fetch("/api/" + name, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+// Demo mode (LRC_RELINK_DEMO): the demo's drives sit in a folder; show them as /Volumes/... on
+// screen. Only the text people see changes, never a path sent back to the relinker.
+function hideDemoPrefix(prefix) {
+  const fix = node => {
+    const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode())
+      if (t.nodeValue.includes(prefix))
+        t.nodeValue = t.nodeValue.split(prefix + "/Lightroom Catalogs").join("~/Pictures/Lightroom Catalogs").split(prefix).join("");
+  };
+  fix(document.body);
+  new MutationObserver(ms => ms.forEach(m => fix(m.type === "characterData" ? m.target.parentNode || document.body : m.target)))
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+
+async function init() {
+  state = await api("state");
+  if (state.demo) hideDemoPrefix(state.demo);
+  $("appVersion").textContent = `PTL Lightroom Relinker ${state.version}`;
+  const s = state.settings || {};
+  extraDests = (s.destinations || []).filter(d => !state.drives.includes(d));
+  const cats = [...state.catalogs];
+  if (s.catalog && !cats.includes(s.catalog)) cats.unshift(s.catalog);
+  $("catalog").innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c.replace(/^\/Users\/[^/]+\//, "~/"))}</option>`).join("") || `<option value="">No catalog found, use Choose…</option>`;
+  if (s.catalog) $("catalog").value = s.catalog;
+  $("wholeDrive").checked = !!s.whole_drive;
+  await loadCatalog();
+}
+
+async function loadCatalog() {
+  const cat = $("catalog").value;
+  $("results").classList.add("hidden"); $("done").classList.add("hidden"); $("bar").classList.add("hidden");
+  scan = null;
+  if (!cat) return;
+  try { check = await api("check", { catalog: cat }); }
+  catch (e) { $("lrWarn").textContent = e.message; $("lrWarn").classList.remove("hidden"); return; }
+  showBlockers(check.blockers);
+  showVersion();
+  renderDrives();
+  renderLogs();
+}
+
+function showVersion() {
+  const untested = check && !check.version_tested;
+  $("verWarn").classList.toggle("hidden", !untested);
+  if (untested) {
+    $("verText").innerHTML = `This catalog comes from a Lightroom Classic version this tool hasn't been tested with yet (catalog version ${esc(check.version || "unknown")}; tested with ${esc(check.tested_with)}). The parts it changes have stayed the same for years, so it should work, but check the preview carefully.`;
+  }
+  $("allowUntested").checked = false;
+}
+
+function showBlockers(b) {
+  $("lrWarn").innerHTML = (b || []).map(esc).join("<br>");
+  $("lrWarn").classList.toggle("hidden", !(b && b.length));
+}
+
+function renderDrives() {
+  const s = state.settings || {};
+  const withMissing = check.drives.filter(d => d.connected && d.missing > 0);
+  const savedSrc = (s.sources || [])[0];
+  const srcOpts = withMissing.map(d => `<label class="row"><input type="radio" name="src" value="${esc(d.drive)}" ${savedSrc === d.drive ? "checked" : ""}>
+      <span>${esc(driveName(d.drive))}</span><span class="muted small">${fmt(d.missing)} missing folder${d.missing === 1 ? "" : "s"}</span></label>`);
+  const offline = check.drives.filter(d => !d.connected && d.drive !== "/");
+  const known = withMissing.concat(offline).some(d => d.drive === savedSrc);
+  srcOpts.push(`<label class="row"><input type="radio" name="src" value="" ${!savedSrc || !known ? "checked" : ""}><span>All connected drives</span></label>`);
+  const goneOpts = offline.map(d => `<label class="row"><input type="radio" name="src" value="${esc(d.drive)}" ${savedSrc === d.drive ? "checked" : ""}>
+      <span>${esc(driveName(d.drive))}</span><span class="muted small">not connected, ${fmt(d.folders)} folder${d.folders === 1 ? "" : "s"}</span></label>`);
+  $("sources").innerHTML = srcOpts.join("") + (offline.length ? `<div class="muted small" style="margin:8px 0 2px">Drives that aren't connected are left alone. Pick one only if it died or was replaced, and its projects are now on another drive:</div>` + goneOpts.join("") : "");
+  const savedDst = new Set(s.destinations || []);
+  const all = [...state.drives, ...extraDests];
+  $("dests").innerHTML = all.map(d => `<label class="row"><input type="checkbox" name="dst" value="${esc(d)}" ${savedDst.has(d) ? "checked" : ""}>
+      <span>${esc(d.startsWith("/Volumes/") && d.split("/").length === 4 ? driveName(d) : d)}</span></label>`).join("");
+  document.querySelectorAll("input[name=src]").forEach(r => r.onchange = syncDest);
+  syncDest();
+}
+
+function syncDest() {
+  const src = document.querySelector("input[name=src]:checked")?.value;
+  document.querySelectorAll("input[name=dst]").forEach(c => {
+    const same = src && c.value === src;
+    c.disabled = !!same; if (same) c.checked = false;
+  });
+}
+
+function params() {
+  const src = document.querySelector("input[name=src]:checked")?.value;
+  return { catalog: $("catalog").value, sources: src ? [src] : [],
+           destinations: [...document.querySelectorAll("input[name=dst]:checked")].map(c => c.value),
+           whole_drive: $("wholeDrive").checked };
+}
+
+async function doScan() {
+  const p = params();
+  if (!p.destinations.length) { $("scanStatus").textContent = "Tick at least one archive drive."; return; }
+  $("scan").disabled = true; $("scanStatus").innerHTML = `<span class="spinner"></span> Scanning the catalog and drives, and looking for photos that are in another folder…`;
+  $("done").classList.add("hidden");
+  try {
+    scan = await api("scan", p);
+    picks = {}; openRows = new Set();
+    for (const it of scan.items) {
+      if (it.options.length === 1) picks[it.key] = { dest: it.options[0].destination, on: it.options[0].status === "ready", renamed: false };
+      else picks[it.key] = { dest: null, on: false, renamed: false };
+    }
+    showBlockers(scan.blockers);
+    $("scanStatus").textContent = "";
+    renderResults();
+  } catch (e) { $("scanStatus").textContent = e.message; }
+  $("scan").disabled = false;
+}
+
+function optOf(it) { const p = picks[it.key]; return it.options.find(o => o.destination === p.dest) || null; }
+function selectable(it) { const o = optOf(it); return !!o && ["ready", "partial", "moved"].includes(o.status); }
+// moved photos that would be relinked with the current choices
+function movedCount(it, o) { return o ? o.moved_found + (picks[it.key].renamed ? o.moved_renamed : 0) : 0; }
+function stillMissing(it, o) {
+  if (o.status === "moved") return o.total - movedCount(it, o);
+  return o.total - o.verified - movedCount(it, o);
+}
+function shownStatus(it, o) {
+  const st = o && it.options.length > 1 ? o.status : it.status;
+  return st === "partial" && o && o.moved_searched && stillMissing(it, o) === 0 ? "complete" : st;
+}
+
+function renderResults() {
+  $("results").classList.remove("hidden");
+  const counts = {};
+  scan.items.forEach(it => counts[it.status] = (counts[it.status] || 0) + 1);
+  const order = ["ready", "partial", "moved", "ambiguous", "conflict", "unsupported", "not_found"];
+  const chip = (k, txt) => `<span class="chip ${filter === k ? "on" : ""}" data-f="${k}">${txt}</span>`;
+  $("chips").innerHTML = chip("all", `All ${scan.items.length}`) + order.filter(k => counts[k]).map(k => chip(k, `${LABEL[k]} ${counts[k]}`)).join("");
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => { filter = c.dataset.f; renderResults(); });
+
+  const rows = [];
+  for (const it of scan.items) {
+    if (filter !== "all" && it.status !== filter) continue;
+    const p = picks[it.key], o = optOf(it), can = selectable(it);
+    let dest;
+    if (it.options.length > 1) {
+      dest = `<select data-pick="${esc(it.key)}"><option value="">Choose…</option>${it.options.map(x =>
+        `<option value="${esc(x.destination)}" ${p.dest === x.destination ? "selected" : ""}>${esc(shortDest(x.destination))} (${esc(LABEL[x.status])})</option>`).join("")}</select>`;
+    } else if (o) dest = `<span title="${esc(o.destination)}">${esc(shortDest(o.destination))}</span>`;
+    else dest = `<span class="muted">—</span>`;
+    if (o && o.status === "moved") dest = o.destination ? `<span class="muted">photos inside</span> ${esc(shortDest(o.destination))}` : `<span class="muted">photos on archive drives</span>`;
+    const st = shownStatus(it, o);
+    const mc = movedCount(it, o);
+    let files;
+    if (o && o.status === "moved") files = `${fmt(mc)} of ${fmt(o.total)} missing`;
+    else if (o) files = `${fmt(o.verified)} / ${fmt(o.total)}${mc ? `<br><span class="plus">+${fmt(mc)} found elsewhere</span>` : ""}`;
+    else files = `<span class="muted">0 / ${fmt(it.files)}</span>`;
+    const hasDetail = o && (o.missing_files.length || o.missing_dirs.length || o.note || o.conflicts.length || o.moved.length
+                            || o.moved_several_count || o.moved_skipped_count);
+    rows.push(`<tr>
+      <td><input type="checkbox" data-sel="${esc(it.key)}" ${p.on && can ? "checked" : ""} ${can ? "" : "disabled"}></td>
+      <td><div class="proj">${esc(it.label)}</div><div class="muted small">from ${esc(driveName(it.source_drive))}</div></td>
+      <td style="white-space:nowrap">${dest}</td>
+      <td class="num">${fmt(it.folders)}</td>
+      <td class="num">${files}</td>
+      <td><span class="badge b-${st}">${esc(LABEL[st])}</span></td>
+      <td>${hasDetail ? `<button class="link small" data-open="${esc(it.key)}">${openRows.has(it.key) ? "Hide" : "Details"}</button>` : ""}</td></tr>`);
+    if (hasDetail && openRows.has(it.key)) rows.push(`<tr class="detail"><td></td><td colspan="6">${detail(it, o)}</td></tr>`);
+  }
+  $("rows").innerHTML = rows.join("") || `<tr><td colspan="7" class="muted">Nothing here.</td></tr>`;
+  document.querySelectorAll("[data-sel]").forEach(c => c.onchange = () => { picks[c.dataset.sel].on = c.checked; updateBar(); });
+  document.querySelectorAll("[data-pick]").forEach(s => s.onchange = () => {
+    const p = picks[s.dataset.pick]; p.dest = s.value || null; p.on = false; renderResults(); });
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+    const k = b.dataset.open; openRows.has(k) ? openRows.delete(k) : openRows.add(k); renderResults(); });
+  document.querySelectorAll("[data-renamed]").forEach(c => c.onchange = () => { picks[c.dataset.renamed].renamed = c.checked; renderResults(); });
+
+  const off = {};
+  scan.offline.forEach(o => { const n = driveName(o.root); off[n] = (off[n] || 0) + o.files; });
+  $("offline").innerHTML = scan.offline.length ? "Drives not connected, left alone: " + Object.entries(off).map(([n, f]) =>
+    `${esc(n)} (${fmt(f)} files)`).join(", ") + "." : "";
+  updateBar();
+}
+
+function moveList(list) {
+  return `<ul class="moves path">${list.map(e => `<li>${esc(e.from)}<span class="arrow">→</span>${esc(e.to)}</li>`).join("")}</ul>`;
+}
+function listed(n, shown) { return n > shown ? `, first ${fmt(shown)} listed` : ""; }
+
+function detail(it, o) {
+  const moved = o.status === "moved";
+  let h = moved ? "" : `<div class="path">${esc(it.key)} → ${esc(o.destination)}</div>`;
+  if (o.note) h += `<p>${esc(o.note)}</p>`;
+  if (o.status === "partial") {
+    const left = stillMissing(it, o);
+    h += `<p>If you relink it, the whole project moves to ${esc(shortDest(o.destination))}` +
+         (movedCount(it, o) ? `, and the ${plural(movedCount(it, o), "photo")} found elsewhere in it are relinked to where they are now` : "") + ". " +
+         (left ? `The other ${plural(left, "photo")} stay marked as missing in Lightroom, just as they are now.` : "Nothing stays missing.") + `</p>`;
+  }
+  if (moved) h += `<p>Lightroom's folders stay as they are. Only the photos below are relinked to where they are now; nothing moves on disk.</p>`;
+  const same = o.moved.filter(e => !e.renamed), cam = o.moved.filter(e => e.renamed);
+  if (o.moved_found) h += `<p style="margin-bottom:0"><b>Found elsewhere, same name and date</b> (${fmt(o.moved_found)}${listed(o.moved_found, same.length)}):</p>${moveList(same)}`;
+  if (o.moved_renamed) h += `<p style="margin-bottom:0"><label class="row"><input type="checkbox" data-renamed="${esc(it.key)}" ${picks[it.key].renamed ? "checked" : ""}>
+      <span><b>Also relink the ${plural(o.moved_renamed, "photo")} found under the camera's file name</b> (same date and size). Lightroom's name for each changes to the name on disk; the files themselves are not renamed.</span></label></p>${moveList(cam)}`;
+  if (o.moved_several_count) h += `<p style="margin-bottom:0"><b>Found in more than one place, not relinked</b> (${fmt(o.moved_several_count)}${listed(o.moved_several_count, o.moved_several.length)}):</p><ul class="files path">${o.moved_several.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  if (o.moved_skipped_count) h += `<p style="margin-bottom:0"><b>Found but left alone</b> (${fmt(o.moved_skipped_count)}${listed(o.moved_skipped_count, o.moved_skipped.length)}):</p><ul class="moves path">${o.moved_skipped.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  if (o.missing_dirs.length && !moved) h += `<p><b>Subfolders not on the archive:</b> ${o.missing_dirs.map(esc).join(", ")}</p>`;
+  const nf = o.moved_searched ? o.moved_not_found : o.total - o.verified;
+  if (o.missing_files.length) h += `<p style="margin-bottom:0"><b>${o.moved_searched ? "Not found anywhere" : "Files not on the archive"}</b> (${fmt(nf)}${listed(nf, o.missing_files.length)}):</p><ul class="files path">${o.missing_files.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  if (o.conflicts.length) h += `<p><b>Already in the catalog:</b> ${o.conflicts.map(esc).join(", ")}</p>`;
+  return h;
+}
+
+function selected() { return scan ? scan.items.filter(it => picks[it.key].on && selectable(it)) : []; }
+
+function updateBar() {
+  const sel = selected();
+  const relinked = sel.filter(it => optOf(it).status !== "moved");
+  const files = relinked.reduce((n, it) => n + optOf(it).total, 0);
+  const moved = sel.reduce((n, it) => n + movedCount(it, optOf(it)), 0);
+  const left = relinked.filter(it => stillMissing(it, optOf(it)) > 0).length;
+  $("bar").classList.toggle("hidden", !scan);
+  $("selCount").textContent = `${sel.length} project${sel.length === 1 ? "" : "s"} selected`;
+  const parts = [];
+  if (relinked.length) parts.push(`${fmt(files)} files`);
+  if (moved) parts.push(`${plural(moved, "photo")} found elsewhere`);
+  if (left) parts.push(`${left} with photos still missing`);
+  $("selFiles").textContent = parts.join(", ");
+  $("apply").disabled = !sel.length || (scan.blockers || []).length > 0 || (!check.version_tested && !$("allowUntested").checked);
+}
+
+function confirmDialog(title, html, yes) {
+  return new Promise(res => {
+    $("cTitle").textContent = title; $("cBody").innerHTML = html; $("cYes").textContent = yes;
+    const d = $("confirm");
+    $("cYes").onclick = () => { d.close(); res(true); };
+    $("cNo").onclick = () => { d.close(); res(false); };
+    d.showModal();
+  });
+}
+
+async function doApply() {
+  const sel = selected();
+  const moved = sel.reduce((n, it) => n + movedCount(it, optOf(it)), 0);
+  const ok = await confirmDialog(`Relink ${sel.length} project${sel.length === 1 ? "" : "s"}?`,
+    `<p>The catalog is backed up first, then each project and its subfolders point to the archive${moved ? `, and ${plural(moved, "photo")} found elsewhere are relinked to where they are now` : ""}. No photo file is moved or renamed. Everything is checked again before writing; anything that changed since this preview is skipped.</p>
+     <p class="muted small">Keep Lightroom closed until this finishes. It takes about half a minute for a large catalog.</p>`, "Relink");
+  if (!ok) return;
+  $("apply").disabled = true; $("applyStatus").innerHTML = `<span class="spinner"></span> Backing up and relinking…`;
+  const p = params();
+  try {
+    const r = await api("apply", { ...p, mtime: scan.mtime, size: scan.size, allow_untested: $("allowUntested").checked,
+      approvals: sel.map(it => ({ key: it.key, destination: picks[it.key].dest, status: optOf(it).status,
+                                  moved: movedCount(it, optOf(it)), renamed: picks[it.key].renamed })) });
+    showDone(r);
+  } catch (e) {
+    $("done").innerHTML = `<div class="warn">Nothing was relinked. ${esc(e.message)}</div>`; $("done").classList.remove("hidden");
+  }
+  $("applyStatus").textContent = "";
+  $("results").classList.add("hidden"); $("bar").classList.add("hidden"); scan = null;
+  check = await api("check", { catalog: $("catalog").value }); renderDrives(); renderLogs(); showBlockers(check.blockers);
+}
+
+function showDone(r) {
+  let h = `<h2>Done</h2>`;
+  if (r.applied.length) {
+    const ok = r.files_found_after === r.files_expected_after;
+    h += `<div class="ok">${r.applied.length} project${r.applied.length === 1 ? "" : "s"} relinked${r.photos_moved ? `, including ${plural(r.photos_moved, "photo")} relinked to where they were found` : ""}. Catalog check: ${esc(r.integrity)}. ${fmt(r.files_found_after)} of ${fmt(r.files_expected_after)} expected files found at their new location${ok ? "" : " (please check)"}.</div>
+      <p class="small">Backup: <span class="path">${esc(r.backup)}</span> <button class="link small" data-reveal="${esc(r.backup)}">Show in Finder</button><br>
+      Change log: <span class="path">${esc(r.log.csv)}</span> <button class="link small" data-reveal="${esc(r.log.csv)}">Show in Finder</button></p>
+      <p class="small muted">You can open Lightroom now. ${r.roots_created.length ? "New drive folder added to the catalog: " + r.roots_created.map(x => esc(x.path)).join(", ") + ". " : ""}${r.folders_created ? `${plural(r.folders_created, "folder")} added to the catalog for photos found in folders Lightroom didn't list yet. ` : ""}${r.photos_moved ? "Folders that are now empty stay listed as missing; you can remove them in Lightroom." : ""}</p>`;
+  } else h += `<p>${esc(r.message || "Nothing was relinked.")}</p>`;
+  if (r.skipped.length) h += `<p><b>Skipped</b></p><ul>${r.skipped.map(s => `<li><b>${esc(s.project.replace(/^.*\/(.+)\/$/, "$1"))}</b>: ${esc(s.reason)}</li>`).join("")}</ul>`;
+  $("done").innerHTML = h; $("done").classList.remove("hidden");
+  document.querySelectorAll("[data-reveal]").forEach(b => b.onclick = () => api("reveal", { path: b.dataset.reveal }));
+}
+
+function renderLogs() {
+  const logs = check?.logs || [];
+  $("history").classList.toggle("hidden", !logs.length);
+  $("logs").innerHTML = logs.map(l => `<tr><td>${esc(l.time)}</td><td class="num">${l.projects}</td><td class="num">${l.folders}</td><td class="num">${l.photos || 0}</td>
+    <td>${l.undone ? `<span class="muted small">undone</span>` : `<button class="small" data-undo="${esc(l.path)}">Undo</button>`} <button class="link small" data-reveal="${esc(l.path)}">Log</button></td></tr>`).join("");
+  document.querySelectorAll("[data-undo]").forEach(b => b.onclick = async () => {
+    const ok = await confirmDialog("Undo this relink?", `<p>The folders and photos relinked on ${esc(b.closest("tr").cells[0].textContent)} point back to where they were before. The catalog is backed up first. Anything you changed in Lightroom since then is left alone.</p>`, "Undo");
+    if (!ok) return;
+    b.disabled = true;
+    try { const r = await api("undo", { catalog: $("catalog").value, log: b.dataset.undo });
+      $("done").innerHTML = `<div class="ok">Undone: ${plural(r.reverted, "folder or photo", "folders and photos")} restored. Backup: <span class="path">${esc(r.backup)}</span></div>${r.skipped.length ? "<ul>" + r.skipped.map(s => `<li>${esc(s)}</li>`).join("") + "</ul>" : ""}`;
+    } catch (e) { $("done").innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+    $("done").classList.remove("hidden");
+    check = await api("check", { catalog: $("catalog").value }); renderDrives(); renderLogs();
+  });
+  document.querySelectorAll("#logs [data-reveal]").forEach(b => b.onclick = () => api("reveal", { path: b.dataset.reveal }));
+}
+
+$("catalog").onchange = loadCatalog;
+$("chooseCatalog").onclick = async () => {
+  const r = await api("choose", { kind: "catalog" });
+  if (!r.path) return;
+  if (![...$("catalog").options].some(o => o.value === r.path)) $("catalog").insertAdjacentHTML("afterbegin", `<option value="${esc(r.path)}">${esc(r.path)}</option>`);
+  $("catalog").value = r.path; loadCatalog();
+};
+$("addDest").onclick = async () => {
+  const r = await api("choose", { kind: "folder" });
+  if (!r.path) return;
+  const p = r.path.endsWith("/") ? r.path : r.path + "/";
+  if (!extraDests.includes(p) && !state.drives.includes(p)) extraDests.push(p);
+  state.settings = { ...(state.settings || {}), destinations: [...params().destinations, p] };
+  renderDrives();
+};
+$("scan").onclick = doScan;
+$("apply").onclick = doApply;
+$("allowUntested").onchange = () => { if (scan) updateBar(); };
+$("selReady").onclick = () => { scan.items.forEach(it => { if (selectable(it) && optOf(it).status === "ready") picks[it.key].on = true; }); renderResults(); };
+$("selNone").onclick = () => { scan.items.forEach(it => picks[it.key].on = false); renderResults(); };
+init().catch(e => { document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="warn">${esc(e.message)}</div>`); });
+</script>
+</body>
+</html>
