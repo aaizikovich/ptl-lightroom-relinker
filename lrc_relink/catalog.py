@@ -37,7 +37,7 @@ DEMO_DIR = os.environ.get("LRC_RELINK_DEMO") or ""
 VOLUMES_DIR = os.path.join(DEMO_DIR, "Volumes", "") if DEMO_DIR else "/Volumes/"
 
 # Catalog versions (Adobe_DBVersion) this tool was tested with. Other versions get a warning first.
-TESTED_VERSIONS = {"1504001": "Lightroom Classic 15"}
+TESTED_VERSIONS = {"1504001": "Lightroom Classic 16"}   # the catalog version Lightroom Classic 16.0 reads and writes
 
 # The columns the tool reads or writes. A catalog without them is refused.
 REQUIRED_COLUMNS = {

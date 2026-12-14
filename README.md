@@ -28,8 +28,8 @@ PTL Lightroom Relinker finds where every missing project went, shows you a previ
 
 ## What it does
 
-- **Finds your moved projects.** It looks for each missing project folder, by name, on the drives you tick, and checks that the photos are really there.
-- **Finds photos that changed folder.** A missing photo is found when a file in the project has the same name and the same date (or, for files renamed at import, the camera's file name plus the same date and size).
+- **Finds your moved projects.** It looks for each missing project folder on the drives you tick, with the same name at the same place from the top of the drive, and checks that the photos are really there.
+- **Finds photos that changed folder.** A missing photo is found when a file in the project has the same name and the same date (or, for files renamed at import, the camera's file name plus the same date and size). Details below.
 - **Handles a drive that died or was replaced.** Pick the old drive, even though it isn't connected, and the new drive its projects now live on.
 - **Shows everything before it changes anything.** The preview lists every project, where it was found, and how many photos are there.
 - **Never touches your photos.** Only the catalog's links change. Files are never moved, renamed or edited.
@@ -39,7 +39,7 @@ PTL Lightroom Relinker finds where every missing project went, shows you a previ
 
 1. Download the `.dmg` from the [latest release](../../releases/latest).
 2. Open it and drag **PTL Lightroom Relinker** into Applications.
-3. Open it from Applications. The app is signed and notarized by Apple, so it opens like any other app.
+3. Open it from Applications. The app is signed with an Apple Developer ID and notarized by Apple, so it opens like any other app. The first time you scan, macOS asks to let it read your drives: click Allow, or it finds nothing on them.
 
 It needs macOS 12 Monterey or newer, on Apple Silicon or Intel. Nothing else to install: the app carries its own copy of Python.
 
@@ -47,7 +47,7 @@ It needs macOS 12 Monterey or newer, on Apple Silicon or Intel. Nothing else to 
 
 1. **Quit Lightroom Classic.** The app refuses to change a catalog while Lightroom is open.
 2. **Open PTL Lightroom Relinker** and pick your catalog. It lists the ones in `Pictures/Lightroom Catalogs`; *Choose…* opens any other.
-3. **Pick the drives.** *Moved from* is where Lightroom still looks (for example your working SSD, or a drive that died). *Moved to* is where the projects are now (your archive drives). *+ Add a folder…* adds an archive folder that isn't a whole drive.
+3. **Pick the drives.** *Moved from* is where Lightroom still looks (for example your working SSD, or a drive that died). *Moved to* is where the projects are now (your archive drives). *+ Add a folder…* adds an archive folder that isn't a whole drive. Each project is looked for at the same place it had on the old drive: if Lightroom looked for `Working SSD/Clients/Wedding`, it looks for `Clients/Wedding` at the top of each archive drive or folder you tick.
 4. **Scan and preview.** Nothing changes yet. Each missing project gets a status:
    - **Ready**: found with the same name, every photo there. Ticked for you.
    - **Some files missing**: found, but some photos aren't where the catalog expects them. Photos found elsewhere in the project are relinked with it (*+N found elsewhere*); the others stay missing in Lightroom, as they are now. Open *Details* to see which.
@@ -93,9 +93,9 @@ You can also restore a backup by hand: quit Lightroom and replace the catalog wi
 ## Things to know
 
 - **Lightroom Classic only, Mac only.** Windows paths work differently; a Windows version may come later.
-- **Tested with Lightroom Classic 15** (catalog version 1504001). For other versions it shows a warning and asks you to confirm before relinking. The tables it changes have stayed the same for many versions, but check the preview carefully.
+- **Tested with Lightroom Classic 16** (catalog version 1504001). For other versions it shows a warning and asks you to confirm before relinking. The tables it changes have stayed the same for many versions, but check the preview carefully.
 - **It edits the catalog file directly.** Lightroom's plug-in SDK has no way to relink folders, so this is the only way to do it in bulk. That's why it backs up first and works only while Lightroom is closed.
-- **Projects are matched by folder name.** A project renamed on the archive is only found photo by photo, with the whole-drive search.
+- **Projects are matched by folder name and place.** A project renamed or put somewhere else on the archive is only found photo by photo, with the whole-drive search.
 - **Not affiliated with Adobe.** Adobe, Lightroom and Photoshop are trademarks of Adobe Inc.
 
 ## Run it from the source code
